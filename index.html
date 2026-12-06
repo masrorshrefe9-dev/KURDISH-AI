@@ -1,0 +1,137 @@
+# KURDISH-AI
+By:masrorshrefe
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kurdish AI Avatar</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;min-height:100%;font-family:system-ui,sans-serif;background:#100b10;color:#fff}
+body{min-height:100svh}.app{min-height:100svh;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;background:radial-gradient(circle at 50% 20%,#4b1727,#160d16 60%,#08070a)}
+.avatar{width:min(100%,520px);height:min(70svh,720px);object-fit:cover;object-position:center 18%;margin-top:0;mask-image:linear-gradient(#000 85%,transparent)}
+.placeholder{height:min(70svh,720px);width:min(100%,520px);display:grid;place-items:center;color:#f4d7df;text-align:center;padding:25px}
+.cam{display:none;position:absolute;top:18px;left:14px;width:92px;height:124px;border:2px solid #d9b65a;border-radius:14px;overflow:hidden;background:#000;z-index:3}
+.cam.on{display:block}.cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.panel{width:min(94%,520px);margin:-34px auto 18px;position:relative;z-index:4;background:#171018eF;border:1px solid #8e6b43;border-radius:20px;padding:14px;box-shadow:0 10px 35px #0008}
+h1{font-size:20px;text-align:center;margin:0 0 10px;color:#f3d68b}
+.row{display:flex;gap:8px;align-items:center}.row>*{min-width:0}
+select,input,button{font:inherit;border-radius:12px;border:1px solid #765b4c;padding:11px;background:#241923;color:white}
+select{width:100%;margin-bottom:9px}input{flex:1;width:100%}button{cursor:pointer;background:#a77a2c;border:0;color:#160f08;font-weight:700}
+button.secondary{background:#392c38;color:white;border:1px solid #765b4c}
+#reply{min-height:54px;line-height:1.7;padding:10px;margin:8px 0;background:#0d0a10;border-radius:12px;white-space:pre-wrap}
+.note{font-size:12px;color:#d8c5ca;line-height:1.6;margin-top:9px}
+.status{font-size:12px;color:#f0d48e;text-align:center;margin:5px}
+</style>
+</head>
+<body>
+<main class="app">
+  <img id="avatar" class="avatar" src="avatar.jpg" alt="Kurdish AI avatar">
+  <div id="fallback" class="placeholder" hidden>
+    <div><div style="font-size:54px">🌺</div><b>وێنەی ئەڤاتار</b><p>وێنەکەت بە ناڤێ avatar.jpg ل هەمان فۆڵدەرێ ئەڤ فایلێ دابنێ.</p></div>
+  </div>
+  <div class="cam" id="camBox"><video id="camVideo" autoplay playsinline muted></video></div>
+  <section class="panel">
+    <h1>Kurdish AI</h1>
+    <select id="dialect" aria-label="Kurdish dialect">
+      <option value="badini">کوردی بادینی</option>
+      <option value="sorani">کوردی سۆرانی</option>
+      <option value="kurmanji">Kurmancî</option>
+      <option value="ar">العربية</option>
+    </select>
+    <div id="reply">سڵاو! من یاریدەدەرەکەتم. دەتوانیت نامە بنووسیت و وەڵامەکە بخوێنمەوە.</div>
+    <div class="row">
+      <input id="message" type="text" placeholder="پەیامەکەت بنووسە..." autocomplete="off">
+      <button id="send">ناردن</button>
+    </div>
+    <div class="row" style="margin-top:9px">
+      <button class="secondary" id="mic">🎙 قسەکردن</button>
+      <button class="secondary" id="camera">📷 کامێرا</button>
+      <button class="secondary" id="stop">■ وەستاندن</button>
+    </div>
+    <div class="status" id="status">ئامادەیە</div>
+    <div class="note">
+      تێبینی: ئەم وەشانە دیمۆیەکی بێ API ـە؛ وەڵامەکان سنووردارن و AI ـی ڕاستەقینە نییە.
+      ناسینەوەی دەنگی کوردی لە وێبگەڕ و مۆبایلەکاندا پشتگیریی جیاوازی هەیە. بۆ گفتوگۆی ئازاد و وەڵامی زیرەک، دواتر پێویستە API بە سێرڤەر زیاد بکرێت.
+    </div>
+  </section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const avatar=$('avatar');
+avatar.addEventListener('error',()=>{avatar.hidden=true;$('fallback').hidden=false});
+let cameraStream=null, recognition=null, voices=[];
+function loadVoices(){voices=speechSynthesis.getVoices()}
+if('speechSynthesis' in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
+function say(text){
+  if(!('speechSynthesis' in window)){ $('status').textContent='ئەم وێبگەڕە دەنگ پشتگیری ناکات'; return; }
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  const lang=$('dialect').value;
+  // Kurdish voice availability depends on installed voices; Arabic is only a fallback, not Kurdish.
+  u.lang=lang==='ar'?'ar-IQ':(lang==='sorani'?'ckb-IQ':'ku-TR');
+  const match=voices.find(v=>v.lang.toLowerCase().startsWith(u.lang.toLowerCase().slice(0,2)));
+  if(match)u.voice=match;
+  u.rate=0.94;u.pitch=1.08;
+  u.onstart=()=> $('status').textContent='دەنگ چالاکە';
+  u.onend=()=> $('status').textContent='ئامادەیە';
+  speechSynthesis.speak(u);
+}
+function answer(text){
+  const t=text.trim().toLowerCase(), d=$('dialect').value;
+  if(!t)return d==='sorani'?'تکایە پەیامێک بنووسە.':'تکایە پەیامەکەت بڵێ.';
+  if(/سڵاو|سلاو|سڵاڤ|سلام|مرحبا/.test(t)){
+    return d==='sorani'?'سڵاو! بەخێربێیت. چۆن دەتوانم یارمەتیت بدەم؟':d==='ar'?'مرحباً! كيف يمكنني مساعدتك؟':'سڵاڤ! گەلەک بخێر هاتی. چ دڤێت ئەز بۆ تە بکەم؟';
+  }
+  if(/چاوا|چۆنی|حال/.test(t)){
+    return d==='sorani'?'سوپاس، باشم! تۆ چۆنیت؟':'سوپاس، ئەز باشم. تو چاوایی؟';
+  }
+  if(/ناوت|اسمك/.test(t)){
+    return d==='sorani'?'ناوم یاریدەدەری کوردییە.':'ناڤێ من یاریدەدەرێ کوردییە.';
+  }
+  if(/سوپاس|ممنون/.test(t)){
+    return d==='sorani'?'سەرچاوە، بە خۆشحاڵی!':'سەرچاوە، بە دڵخۆشی!';
+  }
+  return d==='sorani'?'سوپاس بۆ پەیامەکەت. بۆ وەڵامی زیرەکی زیاتر، پێویستمان بە بەستنەوەی AI API هەیە.':'سوپاس بۆ پەیاما تە. بۆ بەرسڤا زیرەک پێدڤیە API ـیا AI بۆ سێرڤەرێ زیاد بکەین.';
+}
+function send(text){
+  const msg=text??$('message').value;
+  if(!msg.trim())return;
+  const reply=answer(msg);
+  $('reply').textContent=reply;
+  $('message').value='';
+  say(reply);
+}
+$('send').addEventListener('click',()=>send());
+$('message').addEventListener('keydown',e=>{if(e.key==='Enter')send()});
+$('mic').addEventListener('click',()=>{
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(!SR){$('status').textContent='ناسینەوەی دەنگ لەم وێبگەڕەدا بەردەست نییە؛ پەیام بنووسە.';return;}
+  try{
+    recognition=new SR();recognition.interimResults=false;recognition.maxAlternatives=1;
+    const d=$('dialect').value;
+    // Most browsers do not provide Kurdish speech recognition; this fallback may recognize Arabic only.
+    recognition.lang=d==='ar'?'ar-IQ':'ar-IQ';
+    recognition.onstart=()=> $('status').textContent='گوهداری دکەم...';
+    recognition.onresult=e=>send(e.results[0][0].transcript);
+    recognition.onerror=()=> $('status').textContent='دەنگ نەناسرا؛ تکایە بنووسە.';
+    recognition.onend=()=>{if($('status').textContent==='گوهداری دکەم...')$('status').textContent='ئامادەیە'};
+    recognition.start();
+  }catch(e){$('status').textContent='نەتوانرا مایک چالاک بکرێت.'}
+});
+$('camera').addEventListener('click',async()=>{
+  if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;$('camVideo').srcObject=null;$('camBox').classList.remove('on');$('status').textContent='کامێرا داخرا';return}
+  try{
+    cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+    $('camVideo').srcObject=cameraStream;$('camBox').classList.add('on');$('status').textContent='کامێرا چالاکە';
+  }catch(e){$('status').textContent='مۆڵەتی کامێرا پێویستە؛ لە HTTPS یان localhost کارپێبکە.'}
+});
+$('stop').addEventListener('click',()=>{
+  if(recognition){try{recognition.stop()}catch(e){}}
+  if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;$('camVideo').srcObject=null;$('camBox').classList.remove('on')}
+  if('speechSynthesis'in window)speechSynthesis.cancel();
+  $('status').textContent='وەستاوە';
+});
+</script>
+</body>
+</html>
