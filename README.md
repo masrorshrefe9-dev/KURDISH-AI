@@ -1,0 +1,2 @@
+# KURDISH-AI
+By:masrorshrefe
