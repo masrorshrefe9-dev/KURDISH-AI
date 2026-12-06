@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="ku" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kurdish AI Avatar</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #0a080c;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    .screen {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 50% 25%, #241016 0%, #0d090c 65%, #070609 100%);
+      overflow: hidden;
+    }
+
+    /* بزاڤا زیندوو یا نەرم ل سەر وێنەی دا وەکی مرۆڤەکێ زیندوو دیار ببیت */
+    @keyframes aliveMotion {
+      0%, 100% { transform: scale(1.01) translateY(0px); }
+      50% { transform: scale(1.022) translateY(-4px); }
+    }
+
+    @keyframes speakingPulse {
+      0%, 100% { transform: scale(1.02) translateY(0px); filter: brightness(1.03); }
+      50% { transform: scale(1.035) translateY(-3px); filter: brightness(1.08); }
+    }
+
+    .avatar-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+      animation: aliveMotion 5s ease-in-out infinite;
+      transition: filter 0.25s ease;
+    }
+
+    .avatar-img.speaking {
+      animation: speakingPulse 0.65s ease-in-out infinite;
+    }
+
+    /* پێشبینینا کامیرەیا لائیڤ ب ستایلەکێ نازک و فەرمی */
+    .cam-preview {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      width: 104px;
+      height: 140px;
+      border-radius: 18px;
+      overflow: hidden;
+      border: 1.5px solid rgba(255, 224, 130, 0.55);
+      background: rgba(10, 10, 14, 0.65);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      display: none;
+      z-index: 25;
+    }
+
+    .cam-preview.active {
+      display: block;
+    }
+
+    .cam-preview video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scaleX(-1);
+    }
+
+    /* دوگمەیێن دەنگی و کامیرێ ب شێوەیەکێ سادە و شاهانە */
+    .controls {
+      position: fixed;
+      top: 58%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      display: flex;
+      align-items: center;
+      gap: 30px;
+      z-index: 20;
+    }
+
+    .icon-btn {
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.48);
+      background: rgba(18, 16, 22, 0.42);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.42);
+      transition: transform 0.15s ease, background 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .icon-btn:active {
+      transform: scale(0.92);
+    }
+
+    .icon-btn.active {
+      background: rgba(212, 175, 55, 0.92);
+      border-color: #ffe680;
+      color: #12100e;
+      box-shadow: 0 0 0 9px rgba(212, 175, 55, 0.22);
+    }
+
+    .icon-btn svg {
+      width: 25px;
+      height: 25px;
+      fill: currentColor;
+    }
+  </style>
+</head>
+<body>
+  <div class="screen">
+    <!-- وێنەیێ فەرمی یێ ئەڤەتارێ کوردی -->
+    <img id="avatar" class="avatar-img" src="./avatar.jpg" alt="" />
+
+    <!-- پێشبینینا کامیرێ -->
+    <div id="camBox" class="cam-preview">
+      <video id="video" autoplay playsinline muted></video>
+    </div>
+
+    <!-- دوگمەیێن دەنگ و کامیرێ -->
+    <div class="controls">
+      <button id="micBtn" class="icon-btn" type="button" aria-label="Voice">
+        <svg viewBox="0 0 24 24">
+          <path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2z"/>
+        </svg>
+      </button>
+
+      <button id="camBtn" class="icon-btn" type="button" aria-label="Camera">
+        <svg viewBox="0 0 24 24">
+          <path d="M4 7h3l1.4-2h7.2L17 7h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2zm8 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <canvas id="frameCanvas" width="160" height="160" hidden></canvas>
+
+  <script>
+    const avatar = document.getElementById("avatar");
+    const micBtn = document.getElementById("micBtn");
+    const camBtn = document.getElementById("camBtn");
+    const camBox = document.getElementById("camBox");
+    const video = document.getElementById("video");
+    const frameCanvas = document.getElementById("frameCanvas");
+    const frameCtx = frameCanvas.getContext("2d");
+
+    let micStream = null;
+    let camStream = null;
+    let isMicOn = false;
+    let recognition = null;
+    let lastBrightness = null;
+    let cameraStatusText = "";
+
+    // پشکنینا زیندوو یا دیمەنێ کامیرێ
+    function watchCameraFrame() {
+      if (!camStream || video.readyState < 2) return;
+      frameCtx.drawImage(video, 0, 0, frameCanvas.width, frameCanvas.height);
+      const data = frameCtx.getImageData(0, 0, frameCanvas.width, frameCanvas.height).data;
+      let sum = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        sum += (data[i] + data[i + 1] + data[i + 2]) / 3;
+      }
+      const avg = sum / (data.length / 4);
+      if (lastBrightness !== null) {
+        const diff = Math.abs(avg - lastBrightness);
+        if (diff > 6) {
+          cameraStatusText = "ئەز ب کامیرێ لڤین و ئامادەبوونا تە دبینم.";
+        } else {
+          cameraStatusText = "ئەز ب کامیرێ ل بەر تە مە.";
+        }
+      }
+      lastBrightness = avg;
+    }
+
+    setInterval(watchCameraFrame, 1500);
+
+    // بەرسڤدانا زیندوو ب دەنگێ کوردی
+    function speakKurdish(text) {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "ckb";
+      utter.rate = 0.98;
+      utter.pitch = 1.06;
+
+      utter.onstart = () => avatar.classList.add("speaking");
+      utter.onend = () => avatar.classList.remove("speaking");
+      utter.onerror = () => avatar.classList.remove("speaking");
+
+      window.speechSynthesis.speak(utter);
+    }
+
+    // مێشکێ ئاخڤتنا کوردی (بادینی و سۆرانی)
+    function createKurdishResponse(input) {
+      const q = (input || "").trim();
+      const camInfo = camStream && cameraStatusText ? ` ${cameraStatusText}` : "";
+
+      if (!q) {
+        return `بخێر هاتی، ئەز ژیریا دەستکرد یا کوردی مە و یێ دگەل تە دئاخڤم.${camInfo}`;
+      }
+      if (q.includes("سڵاڤ") || q.includes("سلاڤ") || q.includes("مەرحەبا")) {
+        return `سڵاڤ و ڕێز، گەلەک بخێر هاتی! ئەز یێ ئامادەمە ب زمانێ کوردی دگەل تە باخڤم.${camInfo}`;
+      }
+      if (q.includes("چاوا") || q.includes("چۆنی") || q.includes("حال")) {
+        return `زۆر سوپاس، ئەز یا باشم. هیڤیدارم تو ژی یێ باش و سەرفەراز بی.${camInfo}`;
+      }
+      if (q.includes("ناڤ") || q.includes("ناو") || q.includes("تۆ کێ") || q.includes("تو کی")) {
+        return "ئەز ئەڤەتارەکێ ژیریا دەستکرد یا کوردی مە، هاتیمە چێکرن دا ب زمانێ کوردی خزمەتێ بکەم.";
+      }
+      if (q.includes("کوردستان") || q.includes("هەرێم") || q.includes("سەرۆک")) {
+        return "کوردستان وەڵاتەکێ دێرین و جوانە؛ هیڤیا پێشکەفتن و ئاڤەدانییا بەردەوام بۆ هەرێما کوردستانێ دخوازن.";
+      }
+      if (q.includes("کامیرە") || q.includes("دبین")) {
+        return camStream
+          ? `بەلێ، کامیرە یا چالاکە و ئەز ب زیندی تە دبینم.${camInfo}`
+          : "کامیرە نۆکە یا گرتییە، هەکە دوگمەیا کامیرێ لێبدەی دێ چالاک بیت.";
+      }
+
+      return `من گوهـ ل تە بوو کو تە گۆت: ${q}.${camInfo}`;
+    }
+
+    // داخوازا مۆڵەتێ (Allow) بۆ کامیرە و مایکێ
+    async function requestPermissions() {
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          video: { facingMode: "user" }
+        });
+        s.getTracks().forEach(t => t.stop());
+      } catch (_) {}
+    }
+
+    window.addEventListener("load", () => {
+      requestPermissions();
+    });
+
+    // کۆنترۆلا دەنگی
+    micBtn.addEventListener("click", async () => {
+      if (!isMicOn) {
+        try {
+          micStream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+            video: false
+          });
+
+          isMicOn = true;
+          micBtn.classList.add("active");
+
+          const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+          if (SpeechRecognition) {
+            recognition = new SpeechRecognition();
+            recognition.lang = "ar-IQ";
+            recognition.interimResults = false;
+
+            recognition.onresult = (event) => {
+              const spoken = event.results[0][0].transcript;
+              const reply = createKurdishResponse(spoken);
+              speakKurdish(reply);
+            };
+
+            recognition.onend = () => {
+              if (isMicOn) {
+                try { recognition.start(); } catch (_) {}
+              }
+            };
+
+            recognition.start();
+          } else {
+            speakKurdish("بخێر هاتی، دەنگێ من یێ چالاکە.");
+          }
+        } catch (err) {
+          console.error("Mic error:", err);
+        }
+      } else {
+        isMicOn = false;
+        micBtn.classList.remove("active");
+        avatar.classList.remove("speaking");
+        window.speechSynthesis.cancel();
+        if (recognition) {
+          try { recognition.stop(); } catch (_) {}
+        }
+        if (micStream) {
+          micStream.getTracks().forEach(t => t.stop());
+          micStream = null;
+        }
+      }
+    });
+
+    // کۆنترۆلا کامیرێ
+    camBtn.addEventListener("click", async () => {
+      if (!camStream) {
+        try {
+          camStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "user" },
+            audio: false
+          });
+          video.srcObject = camStream;
+          camBox.classList.add("active");
+          camBtn.classList.add("active");
+        } catch (err) {
+          console.error("Camera error:", err);
+        }
+      } else {
+        camStream.getTracks().forEach(t => t.stop());
+        camStream = null;
+        video.srcObject = null;
+        camBox.classList.remove("active");
+        camBtn.classList.remove("active");
+      }
+    });
+  </script>
+</body>
+</html>
+
